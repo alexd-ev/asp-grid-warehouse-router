@@ -8,7 +8,7 @@ agent(r1, 1, 2, 4, 2).
 agent(r2, 2, 1, 2, 4).
 agent(r3, 4, 3, 1, 3).
 
-% EXPECTED OUTPUT (clingo tests/test_03_three_agents.lp):
+% EXPECTED OUTPUT (python -m clingo tests/test_03_three_agents.lp):
 % Answer: 1
 % at(r1,1,2,0) at(r2,2,1,0) at(r3,4,3,0)
 % at(r1,2,2,1) at(r2,2,1,1) at(r3,3,3,1)

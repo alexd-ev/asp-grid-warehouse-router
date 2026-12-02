@@ -9,7 +9,7 @@ wall(2,3). wall(4,3).
 agent(r1, 1, 2, 5, 2).
 agent(r2, 5, 2, 1, 2).
 
-% EXPECTED OUTPUT (clingo tests/test_01_simple_swap.lp):
+% EXPECTED OUTPUT (python -m clingo tests/test_01_simple_swap.lp):
 % Answer: 1
 % at(r1,1,2,0) at(r2,5,2,0)
 % at(r1,2,2,1) at(r2,4,2,1)
