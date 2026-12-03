@@ -1,1 +1,2 @@
 warehouse_router/__main__.py linguist-detectable=false
+*.lp linguist-language=Answer-Set-Programming
