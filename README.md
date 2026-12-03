@@ -59,8 +59,8 @@ grid-warehouse-router/
 │   └── preprocess.lp                       - Grid map validation
 ├── .gitignore                              - Ignore virtual environment and build files
 ├── LICENSE                                 - GPL-3.0 licence
-├── pyproject.toml                          - Python project metadata and build configuration
-└── README.md                               - Documentation
+├── README.md                               - Documentation
+└── pyproject.toml                          - Python project metadata and build configuration
 ```
 
 # Author
