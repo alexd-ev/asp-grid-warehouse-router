@@ -1,110 +1,67 @@
-from pathlib import Path
-import re
+from importlib.resources import files
 import subprocess
 import sys
 import clingo
 
 
-class Context:
-    """Provides custom Python functions callable inside ASP rules via @func_name."""
-    @staticmethod
-    def next_coord(coord: clingo.Symbol, delta: clingo.Symbol) -> clingo.Symbol:
-        return clingo.Number(coord.number + delta.number)
-
-
-def validate_map() -> int:
-    """Phase 1: Run Clingo CLI in human-readable mode to validate map and get lower bound."""
-    print("[1/2] Validating map via Clingo binary...")
-    project_dir = Path(__file__).resolve().parent
-    preprocess_file = project_dir / "preprocess.lp"
-
-    cmd = [sys.executable, "-m", "clingo", str(preprocess_file), "0"]
-    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=project_dir)
-
+def validate_map(pkg_dir) -> int:
+    """Phase 1: Validate map via Clingo CLI and return lower bound horizon."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "clingo", str(pkg_dir / "preprocess.lp"), "0"],
+        capture_output=True,
+        text=True,
+        cwd=pkg_dir,
+    )
     if proc.returncode not in (0, 10, 20, 30):
-        details = proc.stderr.strip() or proc.stdout.strip() or "No output captured."
-        raise RuntimeError(f"Clingo binary failed (exit {proc.returncode}):\n{details}")
+        raise RuntimeError(proc.stderr or proc.stdout)
 
     print(proc.stdout.strip())
 
-    # Extract the witness line immediately following "Answer: 1"
     lines = proc.stdout.splitlines()
-    witness_line = ""
-    for i, line in enumerate(lines):
-        if line.startswith("Answer:") and i + 1 < len(lines):
-            witness_line = lines[i + 1]
-            break
+    idx = next((i + 1 for i, l in enumerate(lines) if l.startswith("Answer:")), -1)
+    atoms = lines[idx].split() if 0 <= idx < len(lines) else []
 
-    # Check for error(...) atoms in the witness line
-    errors = re.findall(r"error\([^)]+\)", witness_line)
+    errors = [a for a in atoms if a.startswith("error(")]
     if errors:
         raise ValueError(f"Map validation failed: {errors}")
 
-    # Extract minimum steps from min_steps(agent, dist) atoms
-    distances = [int(d) for d in re.findall(r"min_steps\(\w+,(\d+)\)", witness_line)]
-    lower_bound = max(distances) if distances else 1
-    print(f"\nMap valid. Minimum theoretical horizon: {lower_bound} steps.\n")
-    return lower_bound
+    bound = next((int(a[12:-1]) for a in atoms if a.startswith("lower_bound(")), 1)
+    print(f"[1/2] Map valid. Minimum horizon: {bound} steps.")
+    return bound
 
 
-def solve_incremental(min_horizon: int, max_horizon: int = 15) -> bool:
-    """Phase 2: Multi-shot incremental solving using the Clingo Python API."""
-    print("[2/2] Running incremental multi-shot solver via Python API...")
-    project_dir = Path(__file__).resolve().parent
-    nav_file = project_dir / "incremental_nav.lp"
+def solve_incremental(pkg_dir, min_t: int, max_t: int = 15) -> bool:
+    """Phase 2: Multi-shot incremental solving via Clingo Python API."""
+    ctl = clingo.Control(["1"])
+    ctl.load(str(pkg_dir / "incremental_nav.lp"))
+    ctl.ground([("base", [])])
 
-    ctl = clingo.Control(["--opt-mode=optN", "1"])
-    ctl.load(str(nav_file))
-
-    ctx = Context()
-    ctl.ground([("base", [])], context=ctx)
-
-    step = 0
-    while step <= max_horizon:
+    for step in range(max_t + 1):
         if step > 0:
-            ctl.ground([("step", [clingo.Number(step)])], context=ctx)
+            ctl.ground([("step", [clingo.Number(step)])])
+        ctl.ground([("check", [clingo.Number(step)])])
 
-        ctl.ground([("check", [clingo.Number(step)])], context=ctx)
-
-        # Skip solving until we reach the binary's theoretical lower bound
-        if step >= min_horizon:
-            query_atom = clingo.Function("query", [clingo.Number(step)])
-            ctl.assign_external(query_atom, True)
-
-            print(f"Testing horizon t = {step}...")
+        if step >= min_t:
+            query = clingo.Function("query", [clingo.Number(step)])
+            ctl.assign_external(query, True)
             solution: list[str] = []
 
-            def on_model(model: clingo.Model) -> None:
-                nonlocal solution
-                solution = [str(s) for s in model.symbols(shown=True)]
-
-            result = ctl.solve(on_model=on_model)
-
-            if result.satisfiable:
-                print(f"\nOptimal collision-free plan found at t = {step}!")
-                for atom in sorted(solution, key=lambda x: int(x.split(",")[-1][:-1])):
+            if ctl.solve(on_model=lambda m: solution.extend(map(str, m.symbols(shown=True)))).satisfiable:
+                print(f"[2/2] Plan found at t = {step}:")
+                for atom in sorted(solution, key=lambda s: int(s.rsplit(",", 1)[1][:-1])):
                     print(f"  {atom}")
                 return True
 
-            # Release the external assumption before advancing to t + 1
-            ctl.release_external(query_atom)
-
-        step += 1
-
-    print("No plan found within max horizon.")
+            ctl.release_external(query)
     return False
 
 
 def main() -> int:
     try:
-        min_steps = validate_map()
-        found = solve_incremental(min_horizon=min_steps)
-        return 0 if found else 20
-    except ValueError as err:
-        print(f"Configuration error: {err}", file=sys.stderr)
-        return 2
-    except (RuntimeError, FileNotFoundError) as err:
-        print(f"Execution error: {err}", file=sys.stderr)
+        pkg_dir = files("warehouse_router")
+        return 0 if solve_incremental(pkg_dir, validate_map(pkg_dir)) else 20
+    except (ValueError, RuntimeError, FileNotFoundError) as err:
+        print(f"Error: {err}", file=sys.stderr)
         return 1
 
 

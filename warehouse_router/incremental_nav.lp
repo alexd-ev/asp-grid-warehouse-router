@@ -11,9 +11,7 @@ at(A, X, Y, 0) :- agent(A, X, Y, _, _).
 % Each agent chooses one valid move from its position at t-1
 { move(A, DX, DY, t) : delta(DX, DY) } = 1 :- agent(A, _, _, _, _).
 
-% Calculate new coordinates using a Python helper function (@next_coord)
-at(A, @next_coord(X, DX), @next_coord(Y, DY), t) :- 
-    at(A, X, Y, t-1), move(A, DX, DY, t).
+at(A, X + DX, Y + DY, t) :- at(A, X, Y, t-1), move(A, DX, DY, t).
 
 % Constraint 1: Stay inside grid and avoid walls
 :- at(A, X, Y, t), not grid(X, Y).
