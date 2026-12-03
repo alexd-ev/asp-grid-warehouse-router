@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "grid-warehouse-router"
+name = "asp-grid-warehouse-router"
 description = "Multi-agent warehouse pathfinding combining the Clingo CLI binary and Python API"
 authors = [
     { name="Alex Davidson", email="alexdev719@gmail.com" },

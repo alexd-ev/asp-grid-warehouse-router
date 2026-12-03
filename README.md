@@ -43,7 +43,7 @@ python -m clingo tests/test_01_simple_swap.lp 0
 
 ## Project Structure
 ```
-grid-warehouse-router/
+asp-grid-warehouse-router/
 ├── .venv/                                  - Local Python virtual environment
 ├── build/                                  - Generated build directory
 ├── grid_warehouse_router.egg-info          - Project metadata
